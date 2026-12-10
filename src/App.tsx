@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { LogOut } from "lucide-react";
+import { Building2, LogOut } from "lucide-react";
+import { InstitutionDashboard } from "./components/InstitutionDashboard";
 import { AuthView } from "./components/AuthView";
 import { ActivityView } from "./components/ActivityView";
 import { CareView } from "./components/CareView";
@@ -471,6 +472,10 @@ export default function App() {
     },
   ];
 
+  if (typeof window !== "undefined" && window.location.pathname.startsWith("/institution") && authUser) {
+    return <InstitutionDashboard />;
+  }
+
   return (
     <div className="viora-bg-dashboard flex h-dvh flex-col overflow-hidden text-[#14171c]">
       <div className="mx-auto flex h-full w-full max-w-[1160px] flex-col px-3.5 pt-3 pb-[78px] sm:px-8 sm:pt-5 sm:pb-[88px]">
@@ -562,6 +567,16 @@ export default function App() {
               className="viora-frost grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full text-[#14171c] transition-transform hover:scale-105 sm:h-[36px] sm:w-[36px]"
             >
               <SearchIcon className="h-3.5 w-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => window.location.assign("/institution")}
+              aria-label="Institution dashboard"
+              title="Institution dashboard"
+              className="viora-frost grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full text-[#087f83] transition-transform hover:scale-105 sm:h-[36px] sm:w-[36px]"
+            >
+              <Building2 className="h-3.5 w-3.5" />
             </button>
 
             <button
