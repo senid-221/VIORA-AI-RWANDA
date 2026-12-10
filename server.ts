@@ -8,6 +8,7 @@ import { createVioraApiRouter } from "./server/vioraApi.ts";
 import { createVioraStore } from "./server/vioraStore.ts";
 import { finishGoogleOAuth, getCurrentUser, initializeAuthDatabase, logoutUser, requireGoogleUser, startGoogleOAuth } from "./server/googleAuth.ts";
 import { createInstitutionRouter, initializeInstitutionDatabase } from "./server/institutionApi.ts";
+import { createClinicalRouter, initializeClinicalDatabase } from "./server/clinicalApi.ts";
 
 const PORT = Number(process.env.PORT) || 3000;
 const isProd = process.env.NODE_ENV === "production";
@@ -36,11 +37,13 @@ async function startServer() {
 
   await initializeAuthDatabase();
   await initializeInstitutionDatabase();
+  await initializeClinicalDatabase();
   app.get("/api/auth/google", startGoogleOAuth);
   app.get("/api/auth/google/callback", finishGoogleOAuth);
   app.get("/api/auth/me", getCurrentUser);
   app.post("/api/auth/logout", logoutUser);
   app.use("/api/institution", requireGoogleUser, createInstitutionRouter());
+  app.use("/api/clinical", requireGoogleUser, createClinicalRouter());
 
   app.get("/api/v1/health", (_req: Request, res: Response) => {
     res.json({
