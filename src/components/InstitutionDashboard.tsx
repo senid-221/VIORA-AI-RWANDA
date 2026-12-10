@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Activity, ArrowLeft, BadgeCheck, Building2, CheckCircle2, ChevronRight, ClipboardList, GraduationCap, Hospital, LogOut, MapPin, Plus, Search, ShieldCheck, Stethoscope, Users, X } from "lucide-react";
+import { Activity, ArrowLeft, BadgeCheck, Building2, ChevronRight, ClipboardList, Hospital, LogOut, MapPin, Plus, Search, ShieldCheck, Users, X } from "lucide-react";
 
 type Institution = { id: string; institution_name: string; facility_type: string; license_number: string; district: string; address: string; phone: string; status: string; };
 type Doctor = { id: string; full_name: string; specialty: string; qualifications: string; education: string; registration_number: string; phone: string; status: string; };
