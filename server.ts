@@ -35,7 +35,7 @@ async function startServer() {
   // Every patient-data endpoint requires a verified Firebase ID token.
   const userRouters = new Map<string, express.Router>();
   app.use("/api/v1", requireFirebaseUser, (req: Request, res: Response, next: NextFunction) => {
-    const user = res.locals.firebaseUser as { uid: string } | undefined;
+    const user = res.locals.firebaseUser as { uid: string; phoneNumber?: string | null; displayName?: string | null } | undefined;
     if (!user?.uid) {
       res.status(401).json({ error: "Sign in is required." });
       return;
@@ -44,7 +44,10 @@ async function startServer() {
     if (!router) {
       const safeId = createHash("sha256").update(user.uid).digest("hex");
       const storePath = path.resolve(process.cwd(), ".viora-data", `${safeId}.json`);
-      router = createVioraApiRouter({ store: createVioraStore({ storePath }) });
+      const store = createVioraStore({ storePath });
+      const accountName = user.displayName || user.phoneNumber || "Viora Member";
+      store.updateProfile({ name: accountName });
+      router = createVioraApiRouter({ store });
       userRouters.set(user.uid, router);
     }
     router(req, res, next);
