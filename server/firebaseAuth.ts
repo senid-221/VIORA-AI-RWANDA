@@ -35,7 +35,11 @@ export async function requireFirebaseUser(
   }
   try {
     const decoded = await getFirebaseAdminAuth().verifyIdToken(token, true);
-    res.locals.firebaseUser = { uid: decoded.uid, phoneNumber: decoded.phone_number ?? null };
+    res.locals.firebaseUser = {
+      uid: decoded.uid,
+      phoneNumber: decoded.phone_number ?? null,
+      displayName: decoded.name ?? null,
+    };
     next();
   } catch (error) {
     const message = error instanceof Error ? error.message : "Invalid authentication token";
