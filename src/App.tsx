@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import { LogOut } from "lucide-react";
-import { onAuthStateChanged, signOut, type User } from "firebase/auth";
-import { firebaseAuth } from "./lib/firebase";
 import { AuthView } from "./components/AuthView";
 import { ActivityView } from "./components/ActivityView";
 import { CareView } from "./components/CareView";
@@ -66,6 +64,8 @@ import {
 
 const DEFAULT_CONVERSATION_ID = "conv-default";
 
+interface VioraAuthUser { id: string; googleId: string; email: string; name: string; avatarUrl: string | null; }
+
 function getInitialRoute(): AppRouteTab {
   if (typeof window === "undefined") return "onboarding";
   return parseAppRoute(window.location.pathname, window.location.search);
@@ -73,7 +73,7 @@ function getInitialRoute(): AppRouteTab {
 
 export default function App() {
   const [route, setRoute] = useState<AppRouteTab>(getInitialRoute);
-  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authUser, setAuthUser] = useState<VioraAuthUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [showAuth, setShowAuth] = useState(false);
   const [mode, setMode] = useState<ConnectionMode>("checking");
@@ -111,25 +111,25 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!firebaseAuth) {
-      setAuthLoading(false);
-      return;
-    }
-    return onAuthStateChanged(firebaseAuth, (user) => {
-      setAuthUser(user);
-      setAuthLoading(false);
-      if (user) {
-        setShowAuth(false);
-        setProfile((current) => ({
-          ...current,
-          name: user.displayName || user.phoneNumber || "Viora Member",
-          avatarUrl: user.photoURL || current.avatarUrl,
-        }));
-        setRoute((current) => current === "onboarding" ? "home" : current);
-      } else {
-        setRoute("onboarding");
-      }
-    });
+    let active = true;
+    fetch("/api/auth/me", { credentials: "include" })
+      .then((response) => response.ok ? response.json() : Promise.reject(new Error("Unable to load account")))
+      .then((data: { user: VioraAuthUser | null }) => {
+        if (!active) return;
+        setAuthUser(data.user);
+        if (data.user) {
+          setShowAuth(false);
+          setProfile((current) => ({
+            ...current,
+            name: data.user!.name || "Viora Member",
+            avatarUrl: data.user!.avatarUrl || current.avatarUrl,
+          }));
+          setRoute((current) => current === "onboarding" ? "home" : current);
+        } else setRoute("onboarding");
+      })
+      .catch(() => { if (active) setAuthUser(null); })
+      .finally(() => { if (active) setAuthLoading(false); });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -566,7 +566,7 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => { void signOut(firebaseAuth!); }}
+              onClick={() => { void fetch("/api/auth/logout", { method: "POST", credentials: "include" }).then(() => { setAuthUser(null); setShowAuth(false); setRoute("onboarding"); }); }}
               aria-label="Sign out"
               title="Sign out"
               className="viora-frost grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full text-[#14171c] transition-transform hover:scale-105 sm:h-[36px] sm:w-[36px]"
@@ -631,7 +631,7 @@ export default function App() {
         {mode !== "checking" && (
           <div role="status" className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] leading-relaxed text-amber-900 sm:text-xs">
             {mode === "demo"
-              ? "Preview mode: the displayed wellness readings are sample data, not verified patient records. Configure Firebase Admin on the server to enable your private account data."
+              ? "Preview mode: the displayed wellness readings are sample data, not verified patient records. Configure Google OAuth and Neon on the server to enable your private account data."
               : "Starter wellness readings and example activity records are sample content, not verified medical records. Add your own readings before relying on this dashboard."}
           </div>
         )}
