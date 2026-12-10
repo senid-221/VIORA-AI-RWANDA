@@ -24,7 +24,7 @@ async function startServer() {
   }));
   app.use(express.json({ limit: "1mb" }));
   app.use((_req, res, next) => {
-    res.setHeader("Access-Control-Allow-Origin", process.env.APP_URL ?? _req.headers.origin ?? "http://localhost:3000");
+    res.setHeader("Access-Control-Allow-Origin", process.env.APP_URL ?? "http://localhost:3000");
     res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Allow-Credentials", "true");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS");
