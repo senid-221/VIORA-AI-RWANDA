@@ -1,25 +1,20 @@
 # VIORA AI Rwanda
 
-A responsive health-information and wellness dashboard prototype for Rwanda. The app includes a React/Vite client, an Express API, Firebase Authentication, and an optional Gemini-powered assistant.
+A responsive health-information and wellness dashboard prototype for Rwanda. The app includes a React/Vite client, an Express API, Google Cloud OAuth 2.0 authentication, Neon PostgreSQL account storage, and an optional Gemini-powered assistant.
 
-## Authentication
+## Authentication: Google Cloud OAuth 2.0
 
-The Get Started flow offers:
-- Google sign-in using Firebase Authentication.
-- Phone sign-in using a Firebase SMS one-time passcode (6 digits).
+The Get Started flow opens a polished Log in / Sign up card. Both actions use Google sign-in; first-time Google accounts are automatically created in Neon and returning users are signed in.
 
-The phone passcode is an SMS verification code, not a reusable PIN/password. Firebase handles the verification; Viora does not store the code.
+1. Create a Google Cloud project and configure the OAuth consent screen.
+2. Create an OAuth Client ID with application type **Web application**.
+3. Add your local and production domains to **Authorized JavaScript origins**.
+4. Add the exact callback URL to **Authorized redirect URIs**: `https://YOUR_DOMAIN/api/auth/google/callback`.
+5. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL`, and `SESSION_SECRET` in the server environment.
+6. In Neon, create a project and set `DATABASE_URL` to its pooled PostgreSQL connection string.
+7. On first server startup, Viora creates the `viora_users` account table automatically.
 
-### Firebase setup
-
-1. Create a Firebase project and register a Web App.
-2. In Firebase Console > Authentication > Sign-in method, enable **Google** and **Phone**.
-3. Add the production hostname (and localhost for development) under Authentication > Settings > Authorized domains.
-4. Copy the Web App configuration into the deployment environment using the `VITE_FIREBASE_*` variables listed in `.env.example`.
-5. Create a Firebase Admin service account and store its complete JSON securely as the server-only `FIREBASE_SERVICE_ACCOUNT_JSON` secret. Never use a service-account key in a `VITE_*` variable or commit it to Git.
-6. Configure the same Firebase project for both the web app and Admin SDK. SMS delivery is subject to Firebase phone-auth quotas, billing, and regional availability.
-
-If Firebase web settings are absent, the sign-in screen will explain that configuration is required. If Admin credentials are absent, the API rejects patient-data requests rather than accepting unauthenticated access.
+The OAuth client secret and session secret are server-only secrets. Never place them in `VITE_*` variables, browser code, or Git.
 
 ## Run locally
 
@@ -28,28 +23,31 @@ Requirements: Node.js 22 or newer.
 ```bash
 npm install
 cp .env.example .env
-# Fill in Firebase web config, Firebase Admin service account JSON,
-# and optionally GEMINI_API_KEY.
+# Fill in Google OAuth, Neon DATABASE_URL and SESSION_SECRET.
 npm run dev
 ```
 
-Open the local URL printed by Vite/Express (default port: 3000).
+Open the local URL printed by the server (default port: 3000).
 
 ## Environment variables
 
-- `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_MESSAGING_SENDER_ID`: Firebase Web App configuration. These are public client configuration values, not service-account secrets.
-- `FIREBASE_SERVICE_ACCOUNT_JSON`: private Firebase Admin service-account JSON used by the server to verify ID tokens. Keep this only in local ignored `.env` files or the hosting provider's secret manager.
+- `GOOGLE_CLIENT_ID`: Google Cloud OAuth web client ID.
+- `GOOGLE_CLIENT_SECRET`: private Google OAuth client secret.
+- `GOOGLE_CALLBACK_URL`: exact server callback URL registered in Google Cloud.
+- `DATABASE_URL`: Neon PostgreSQL connection string.
+- `SESSION_SECRET`: long random secret used to sign HTTP-only session cookies.
 - `GEMINI_API_KEY`: optional server-side Gemini API key.
-- `APP_URL`: optional public app URL.
+- `APP_URL`: public application origin.
 
-## Account data isolation
+## Data storage status
 
-All patient API routes require a valid Firebase ID token. The server verifies the token and assigns a separate local JSON store to each Firebase UID. Local JSON storage is prototype-only and is not an appropriate production clinical database. Keep `.viora-data/` private and out of source control.
+Google account identity and profile fields (Google subject ID, verified email, display name, avatar URL, and timestamps) are stored in Neon PostgreSQL. The current wellness dashboard records, activity history, chat history, and sample care bookings still use a per-account local JSON prototype store under `.viora-data/`. They have **not yet been migrated to Neon** and must not be treated as production patient records.
 
 ## Current prototype features
 
-- Google and phone SMS-passcode authentication.
-- Per-account API authorization and separate local prototype stores.
+- Google Cloud OAuth 2.0 sign-in and first-time account creation.
+- Signed, HTTP-only session cookies.
+- Neon-backed account identity table.
 - Wellness dashboard for activity, heart-rate, sleep, and hydration entries.
 - Activity log and simple trend views.
 - Optional Gemini-powered chat.
@@ -71,17 +69,6 @@ This repository is **not a production medical service** and must not be used for
 - The specialist names, profiles, and appointment slots are sample records. No real Rwanda clinics or clinician schedules are connected; requests are not transmitted to a provider.
 - Video consultations, real patient records, wearable integrations, payments, and clinic/hospital integrations are not implemented.
 - The AI assistant provides general health information only. It must not diagnose, prescribe, or delay urgent care.
-- Firebase authentication alone does not make the app compliant for clinical data. Before real patient use, replace local JSON storage with a managed database designed for sensitive health data and complete Rwanda-specific privacy, health-data, consent, security, and data-residency/legal reviews.
-
-## Production-readiness work required
-
-Before launch with real patients, independently complete and review:
-
-1. Managed database with encryption in transit/at rest, strict access controls, backups, audit trails, retention/deletion policies, and tested recovery.
-2. Rwanda-specific privacy, health-data, consent, and data-residency/legal review.
-3. Verified clinic and clinician onboarding, credential checks, real availability, booking confirmation/cancellation, and support workflows.
-4. Compliant telemedicine/video provider and clear consent/recording policies.
-5. Clinical content review, emergency escalation pathways, AI evaluation in Kinyarwanda/English/French, and human oversight.
-6. Abuse prevention, rate limiting, monitoring, incident response, dependency scanning, and security testing.
+- Before real patient use, migrate all patient and wellness data from local JSON to appropriately secured managed PostgreSQL tables; implement ownership policies, backups, audit trails, retention/deletion, encryption, monitoring, and tested recovery; and complete Rwanda-specific privacy, health-data, consent, security, and data-residency/legal reviews.
 
 Do not advertise real doctor booking or use the app to process identifiable health data until these controls and integrations are in place.
