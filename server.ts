@@ -2,7 +2,7 @@ import "dotenv/config";
 import express from "express";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import type { Request, Response, NextFunction } from "express";
+import type { Request, Response, NextFunction, Router } from "express";
 import { createVioraApiRouter } from "./server/vioraApi.ts";
 import { createVioraStore } from "./server/vioraStore.ts";
 import { requireFirebaseUser } from "./server/firebaseAuth.ts";
@@ -33,7 +33,7 @@ async function startServer() {
   });
 
   // Every patient-data endpoint requires a verified Firebase ID token.
-  const userRouters = new Map<string, express.Router>();
+  const userRouters = new Map<string, Router>();
   app.use("/api/v1", requireFirebaseUser, (req: Request, res: Response, next: NextFunction) => {
     const user = res.locals.firebaseUser as { uid: string; phoneNumber?: string | null; displayName?: string | null } | undefined;
     if (!user?.uid) {
