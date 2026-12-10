@@ -1,4 +1,3 @@
-import { firebaseAuth } from "./firebase";
 import type {
   ActivityEntry,
   CareBooking,
@@ -26,15 +25,15 @@ async function request<T>(
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
-      const token = await firebaseAuth?.currentUser?.getIdToken();
-      if (!token) throw new Error("Please sign in again to access your health information.");
-      const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+      const headers: Record<string, string> = {};
       if (body !== undefined) headers["Content-Type"] = "application/json";
       const res = await fetch(API_BASE + path, {
         method,
         headers,
         body: body !== undefined ? JSON.stringify(body) : undefined,
         signal: ctrl.signal,
+      credentials: "include",
+        credentials: "include",
       });
       if (!res.ok) {
         let message = `API ${res.status}`;
@@ -163,14 +162,11 @@ export async function streamVioraChat(
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 35000);
   try {
-    const token = await firebaseAuth?.currentUser?.getIdToken();
-    if (!token) throw new Error("Please sign in again to access your health information.");
     const res = await fetch(`${API_BASE}/chat/messages`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Accept: "text/event-stream",
-        Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify({ message, conversationId }),
       signal: ctrl.signal,
