@@ -143,7 +143,7 @@ export default function App() {
     if (typeof window === "undefined") return;
     const initial = parseAppRoute(window.location.pathname, window.location.search);
     const targetPath = routePathForTab(initial);
-    if (window.location.pathname !== targetPath && !window.location.search) {
+    if (!window.location.pathname.startsWith("/institution") && window.location.pathname !== targetPath && !window.location.search) {
       window.history.replaceState({ route: initial }, "", targetPath);
     }
     document.title = `Viora AI — ${ROUTE_META[initial].title}`;
