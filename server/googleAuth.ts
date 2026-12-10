@@ -36,7 +36,8 @@ export function startGoogleOAuth(req: Request, res: Response) {
   try {
     const client = getOAuthClient();
     const state = randomBytes(24).toString("hex");
-    req.session!.oauthState = state;
+    if (!req.session) req.session = {};
+    req.session.oauthState = state;
     req.session!.authMode = req.query.mode === "login" ? "login" : "signup";
     const url = client.generateAuthUrl({
       access_type: "online",
