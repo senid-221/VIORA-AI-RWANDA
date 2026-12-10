@@ -1,0 +1,509 @@
+import { GoogleGenAI, ThinkingLevel } from "@google/genai";
+import express from "express";
+import type { NextFunction, Request, Response, Router } from "express";
+import {
+  CARE_SPECIALISTS,
+  createVioraStore,
+  DEFAULT_PROFILE,
+  TODAY_METRICS_BASE,
+  WEEK_METRICS_BASE,
+  type ActivityEntry,
+  type HealthSummary,
+  type Metrics,
+  type Profile,
+  type VioraStore,
+} from "./vioraStore.ts";
+
+export type { Profile, HealthSummary, Metrics, ActivityEntry };
+
+export const profile: Profile = { ...DEFAULT_PROFILE };
+
+export const summary: HealthSummary = {
+  score: 86,
+  outOf: 100,
+  deltaPct: 4.0,
+  note: "More than +4.00% than last week.",
+};
+
+let legacyWaterGlasses = 5;
+
+export const todayMetricsBase = TODAY_METRICS_BASE;
+export const weekMetrics = WEEK_METRICS_BASE;
+
+export function getMetricsForRange(rangeParam: unknown): Metrics {
+  if (rangeParam === "week") {
+    return weekMetrics;
+  }
+  const ratio = Math.min(1, legacyWaterGlasses / 8);
+  return {
+    ...todayMetricsBase,
+    water: {
+      glasses: legacyWaterGlasses,
+      goal: 8,
+      series: [0.2, 0.45, 0.35, 0.8, 0.5, 0.65, 0.4, ratio],
+    },
+  };
+}
+
+export function adjustWaterGlasses(delta: number): Metrics["water"] {
+  const step = delta >= 0 ? 1 : -1;
+  legacyWaterGlasses = Math.max(0, Math.min(12, legacyWaterGlasses + step));
+  return getMetricsForRange("today").water;
+}
+
+export const cannedReplies: Record<string, string> = {
+  "Why I am tired?":
+    "Your sleep averaged 7h 42m this week — slightly below your 8h goal. Combined with a lower step count yesterday, that could explain the fatigue. Try a consistent bedtime tonight.",
+  "Explain my report":
+    "Your health score is 86/100, up 4% from last week. Heart rate (72 bpm) and hydration (5/8 glasses) are in range. The main opportunity is sleep consistency.",
+  "Check a symptom":
+    "Of course. Tell me what you're feeling — for example headache, sore throat, or fatigue — and when it started.",
+};
+
+export const fallbackReply =
+  "Got it. Based on your recent metrics everything looks stable. Would you like me to look deeper into your sleep, activity, or heart rate?";
+
+export function validateChatMessage(
+  raw: unknown,
+): { ok: true; message: string } | { ok: false; error: string } {
+  const message = typeof raw === "string" ? raw.trim() : "";
+  if (!message || message.length > 2000) {
+    return { ok: false, error: "message is required (1-2000 chars)" };
+  }
+  return { ok: true, message };
+}
+
+export function resolveChatReply(message: string): string {
+  if (cannedReplies[message]) return cannedReplies[message];
+  const lower = message.toLowerCase();
+  if (lower.includes("sleep") || lower.includes("tired")) {
+    return `You logged ${todayMetricsBase.sleep.hours}h ${todayMetricsBase.sleep.minutes}m of sleep against your 8h target. Winding down 30 minutes earlier tonight should help restore your recovery score.`;
+  }
+  if (lower.includes("water") || lower.includes("hydrat")) {
+    return `You're currently at ${legacyWaterGlasses}/8 glasses of water today. Having one more glass this afternoon keeps hydration optimal.`;
+  }
+  if (lower.includes("heart") || lower.includes("bpm") || lower.includes("pulse")) {
+    return `Your current heart rate is ${todayMetricsBase.heartRate.value} bpm (resting ${todayMetricsBase.heartRate.resting} bpm), which is steady and well within your normal baseline.`;
+  }
+  if (lower.includes("doctor") || lower.includes("match") || lower.includes("care")) {
+    return "Based on your recent sleep and cardiovascular profile, I can connect you with Dr. Elena Vance (Internal Medicine) or Dr. Marcus Chen (Sleep Specialist). Would you like to prepare a health summary to send?";
+  }
+  return fallbackReply;
+}
+
+export function createConversationId(existing?: unknown): string {
+  if (typeof existing === "string" && existing.trim()) {
+    return existing.trim();
+  }
+  return "conv-" + Date.now().toString(36);
+}
+
+const VALID_CATEGORIES = new Set<ActivityEntry["category"]>([
+  "Steps",
+  "Heart Rate",
+  "Sleep",
+  "Hydration",
+]);
+
+function buildSystemInstruction(store: VioraStore): string {
+  const p = store.getProfile();
+  const s = store.getSummary();
+  const today = store.getMetrics("today");
+  const recent = store.listActivities("All", "").slice(0, 4);
+  const bookings = store.listBookings().slice(0, 3);
+
+  return [
+    `You are Viora AI, a personal health & care companion assisting ${p.name} (${p.plan} plan).`,
+    "Keep responses concise (2-4 short sentences, under 90 words), warm, practical, and easy to read in a mobile/web chat bubble without markdown headings or bullet clutter.",
+    "Always ground answers in the user's real live metrics below, and remind the user to consult a licensed clinician for urgent or persistent medical symptoms.",
+    `Live metrics (${p.dateLabel}):`,
+    `- Health score: ${s.score}/${s.outOf} (${s.note})`,
+    `- Steps today: ${today.steps.value.toLocaleString("en-US")} / ${today.steps.goal.toLocaleString("en-US")}`,
+    `- Heart rate: ${today.heartRate.value} ${today.heartRate.unit} (resting ${today.heartRate.resting} bpm)`,
+    `- Sleep last night: ${today.sleep.hours}h ${today.sleep.minutes}m (goal ${today.sleep.goalHours}h)`,
+    `- Water intake: ${today.water.glasses}/${today.water.goal} glasses`,
+    `- Recent logs: ${recent.map((a) => `${a.title}: ${a.reading}`).join("; ")}`,
+    bookings.length > 0
+      ? `- Recent care requests: ${bookings.map((b) => `${b.specialistName} (${b.status})`).join(", ")}`
+      : `- Available specialists: ${CARE_SPECIALISTS.map((d) => `${d.name} - ${d.specialty}`).join("; ")}`,
+  ].join("\n");
+}
+
+function getGeminiClient(): GoogleGenAI | null {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) return null;
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        "User-Agent": "aistudio-build",
+      },
+    },
+  });
+}
+
+function sleepMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isTransientHighDemandError(err: unknown): boolean {
+  const text = err instanceof Error ? err.message : String(err ?? "");
+  return /503|429|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded/i.test(text);
+}
+
+export function formatGeminiError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err ?? "");
+  if (/API_KEY_INVALID|400|PERMISSION_DENIED|403/i.test(raw)) {
+    return "Viora AI could not verify the Gemini API key. Please check Settings > Secrets.";
+  }
+  if (/503|UNAVAILABLE|high demand/i.test(raw)) {
+    return "Viora AI is experiencing temporary high demand. Please tap Retry in a moment.";
+  }
+  if (/429|RESOURCE_EXHAUSTED/i.test(raw)) {
+    return "Viora AI rate limit reached. Please tap Retry in a few seconds.";
+  }
+  try {
+    const parsed = JSON.parse(raw) as { error?: { message?: string } | string; message?: string };
+    if (typeof parsed.error === "string") return parsed.error;
+    if (parsed.error && typeof parsed.error === "object" && typeof parsed.error.message === "string") {
+      return parsed.error.message;
+    }
+    if (typeof parsed.message === "string") return parsed.message;
+  } catch {
+    // Plain string message
+  }
+  return raw.length > 160 ? `${raw.slice(0, 157)}...` : raw || "Failed to reach Viora AI service.";
+}
+
+async function openGeminiStreamWithRetry(
+  ai: GoogleGenAI,
+  contents: Array<{ role: "user" | "model"; parts: Array<{ text: string }> }>,
+  systemInstruction: string,
+) {
+  const attempts: Array<{ model: string; delayMs: number }> = [
+    { model: "gemini-4-hydrogen", delayMs: 0 },
+    { model: "gemini-4-hydrogen", delayMs: 450 },
+    { model: "gemini-3.5-flash-lite", delayMs: 600 },
+  ];
+
+  let lastErr: unknown;
+  for (const attempt of attempts) {
+    if (attempt.delayMs > 0) await sleepMs(attempt.delayMs);
+    try {
+      const config =
+        attempt.model === "gemini-3.5-flash-lite"
+          ? { systemInstruction }
+          : {
+              systemInstruction,
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            };
+      return await ai.models.generateContentStream({
+        model: attempt.model,
+        contents,
+        config,
+      });
+    } catch (err) {
+      lastErr = err;
+      if (!isTransientHighDemandError(err)) {
+        throw err;
+      }
+    }
+  }
+  throw lastErr;
+}
+
+export interface VioraRouterOptions {
+  store?: VioraStore;
+  useGemini?: boolean;
+}
+
+export function createVioraApiRouter(options: VioraRouterOptions = {}): Router {
+  const store = options.store ?? createVioraStore();
+  const useGemini = options.useGemini ?? true;
+  const router = express.Router();
+
+  router.use(express.json({ limit: "100kb" }));
+
+  router.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
+    if (err instanceof SyntaxError) {
+      res.status(400).json({ error: "Invalid JSON" });
+      return;
+    }
+    next(err);
+  });
+
+  router.get("/health", (_req, res) => {
+    res.json({
+      status: "ok",
+      geminiConfigured: useGemini ? Boolean(process.env.GEMINI_API_KEY?.trim()) : false,
+    });
+  });
+
+  router.get("/profile", (_req, res) => {
+    res.json(store.getProfile());
+  });
+
+  router.patch("/profile", (req, res) => {
+    const body = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, unknown>;
+    const updated = store.updateProfile({
+      name: typeof body.name === "string" ? body.name : undefined,
+      plan: typeof body.plan === "string" ? body.plan : undefined,
+    });
+    res.json(updated);
+  });
+
+  router.get("/health/summary", (_req, res) => {
+    res.json(store.getSummary());
+  });
+
+  router.get("/health/metrics", (req, res) => {
+    res.json(store.getMetrics(req.query.range));
+  });
+
+  router.post("/health/water", (req, res) => {
+    const body = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, unknown>;
+    const delta = typeof body.delta === "number" ? body.delta : 1;
+    res.json(store.adjustWater(delta));
+  });
+
+  router.get("/activity", (req, res) => {
+    const category = typeof req.query.category === "string" ? req.query.category : "All";
+    const query = typeof req.query.q === "string" ? req.query.q : "";
+    res.json({ entries: store.listActivities(category, query) });
+  });
+
+  router.post("/activity", (req, res) => {
+    const body = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, unknown>;
+    const category = typeof body.category === "string" ? (body.category as ActivityEntry["category"]) : undefined;
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    const reading = typeof body.reading === "string" ? body.reading.trim() : "";
+    const detail = typeof body.detail === "string" ? body.detail.trim() : undefined;
+    const numericValue = typeof body.numericValue === "number" ? body.numericValue : undefined;
+
+    if (!category || !VALID_CATEGORIES.has(category)) {
+      res.status(400).json({ error: "category must be Steps, Heart Rate, Sleep, or Hydration" });
+      return;
+    }
+    if (!title || title.length > 120) {
+      res.status(400).json({ error: "title is required (1-120 chars)" });
+      return;
+    }
+    if (!reading || reading.length > 60) {
+      res.status(400).json({ error: "reading is required (1-60 chars)" });
+      return;
+    }
+
+    const result = store.addActivity({ category, title, reading, detail, numericValue });
+    res.status(201).json(result);
+  });
+
+  router.get("/care/specialists", (_req, res) => {
+    res.json({ specialists: store.listSpecialists() });
+  });
+
+  router.get("/care/bookings", (_req, res) => {
+    res.json({ bookings: store.listBookings() });
+  });
+
+  router.post("/care/bookings", (req, res) => {
+    const body = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, unknown>;
+    const specialistId = typeof body.specialistId === "string" ? body.specialistId.trim() : "";
+    const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+    const slotId = typeof body.slotId === "string" ? body.slotId.trim() : undefined;
+    const rawConsult = typeof body.consultType === "string" ? body.consultType.trim() : "Video Visit";
+    const consultType =
+      rawConsult === "In-Person" || rawConsult === "Messaging" || rawConsult === "Video Visit"
+        ? rawConsult
+        : "Video Visit";
+    const includeReport = body.includeReport !== false;
+
+    if (!specialistId) {
+      res.status(400).json({ error: "specialistId is required" });
+      return;
+    }
+    if (!reason || reason.length > 400) {
+      res.status(400).json({ error: "reason is required (1-400 chars)" });
+      return;
+    }
+
+    const result = store.createBooking({
+      specialistId,
+      consultType,
+      slotId,
+      reason,
+      includeReport,
+    });
+    if (result.error || !result.booking) {
+      res.status(result.statusCode ?? 400).json({ error: result.error ?? "Booking failed" });
+      return;
+    }
+    res.status(201).json({
+      booking: result.booking,
+      specialists: store.listSpecialists(),
+    });
+  });
+
+  router.patch("/care/bookings/:id", (req, res) => {
+    const body = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, unknown>;
+    const slotId = typeof body.slotId === "string" ? body.slotId.trim() : "";
+    if (!slotId) {
+      res.status(400).json({ error: "slotId is required" });
+      return;
+    }
+    const result = store.rescheduleBooking(req.params.id, slotId);
+    if (result.error || !result.booking) {
+      res.status(result.statusCode ?? 400).json({ error: result.error ?? "Update failed" });
+      return;
+    }
+    res.json({
+      booking: result.booking,
+      specialists: store.listSpecialists(),
+    });
+  });
+
+  router.delete("/care/bookings/:id", (req, res) => {
+    const cancelled = store.cancelBooking(req.params.id);
+    if (!cancelled) {
+      res.status(404).json({ error: "Booking not found" });
+      return;
+    }
+    res.json({
+      booking: cancelled,
+      specialists: store.listSpecialists(),
+    });
+  });
+
+  router.get("/chat/history", (req, res) => {
+    const conversationId = createConversationId(req.query.conversationId ?? "conv-default");
+    res.json({
+      conversationId,
+      messages: store.getChatHistory(conversationId),
+    });
+  });
+
+  router.delete("/chat/history", (req, res) => {
+    const conversationId = createConversationId(req.query.conversationId ?? "conv-default");
+    store.clearChatHistory(conversationId);
+    res.json({ ok: true, conversationId });
+  });
+
+  router.post("/chat/messages", async (req, res) => {
+    const body = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, unknown>;
+    const validation = validateChatMessage(body.message);
+    if (!validation.ok) {
+      res.status(400).json({ error: validation.error });
+      return;
+    }
+
+    const conversationId = createConversationId(body.conversationId);
+    const userMessage = validation.message;
+
+    if (!useGemini) {
+      const reply = resolveChatReply(userMessage);
+      res.writeHead(200, {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        Connection: "keep-alive",
+      });
+
+      const words = reply.split(" ");
+      let i = 0;
+      let closed = false;
+
+      const timer = setInterval(() => {
+        if (closed) {
+          clearInterval(timer);
+          return;
+        }
+        if (i < words.length) {
+          const text = (i ? " " : "") + words[i++];
+          res.write(`data: ${JSON.stringify({ type: "token", text })}\n\n`);
+        } else {
+          store.appendChatTurn(conversationId, userMessage, reply);
+          res.write(`data: ${JSON.stringify({ type: "done", conversationId, source: "local" })}\n\n`);
+          clearInterval(timer);
+          res.end();
+        }
+      }, 20);
+
+      res.on("close", () => {
+        closed = true;
+        clearInterval(timer);
+      });
+      return;
+    }
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        error: "Gemini API key is not configured on the server. Add GEMINI_API_KEY in Settings > Secrets.",
+      });
+      return;
+    }
+
+    const history = store.getChatHistory(conversationId);
+    const contents = [
+      ...history.map((m) => ({
+        role: m.role,
+        parts: [{ text: m.text }],
+      })),
+      {
+        role: "user" as const,
+        parts: [{ text: userMessage }],
+      },
+    ];
+
+    let closed = false;
+    res.on("close", () => {
+      closed = true;
+    });
+
+    try {
+      const stream = await openGeminiStreamWithRetry(
+        ai,
+        contents,
+        buildSystemInstruction(store),
+      );
+
+      res.writeHead(200, {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        Connection: "keep-alive",
+      });
+
+      let fullReply = "";
+      for await (const chunk of stream) {
+        if (closed) break;
+        const text = chunk.text;
+        if (text) {
+          fullReply += text;
+          res.write(`data: ${JSON.stringify({ type: "token", text })}\n\n`);
+        }
+      }
+
+      if (!closed) {
+        if (fullReply.trim()) {
+          store.appendChatTurn(conversationId, userMessage, fullReply.trim());
+        }
+        res.write(`data: ${JSON.stringify({ type: "done", conversationId, source: "gemini" })}\n\n`);
+        res.end();
+      }
+    } catch (err) {
+      const message = formatGeminiError(err);
+      if (!res.headersSent) {
+        res.status(502).json({ error: message });
+        return;
+      }
+      if (!closed) {
+        res.write(`data: ${JSON.stringify({ type: "error", error: message })}\n\n`);
+        res.end();
+      }
+    }
+  });
+
+  router.use((_req, res) => {
+    res.status(404).json({ error: "Not found" });
+  });
+
+  return router;
+}

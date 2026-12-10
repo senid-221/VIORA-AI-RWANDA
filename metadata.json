@@ -1,0 +1,6 @@
+{
+  "name": "Viora AI",
+  "description": "Your Health Companion — AI health onboarding, daily health score and metrics dashboard, and streaming AI health chat.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
