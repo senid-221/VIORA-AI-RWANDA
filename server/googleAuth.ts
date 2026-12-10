@@ -38,7 +38,9 @@ export function startGoogleOAuth(req: Request, res: Response) {
     const state = randomBytes(24).toString("hex");
     if (!req.session) req.session = {};
     req.session.oauthState = state;
-    req.session!.authMode = req.query.mode === "login" ? "login" : "signup";
+    req.session.authMode = req.query.mode === "login" ? "login" : "signup";
+    const requestedReturn = typeof req.query.returnTo === "string" ? req.query.returnTo : "/";
+    req.session.returnTo = requestedReturn.startsWith("/") && !requestedReturn.startsWith("//") ? requestedReturn : "/";
     const url = client.generateAuthUrl({
       access_type: "online",
       prompt: "select_account",
@@ -87,7 +89,9 @@ export async function finishGoogleOAuth(req: Request, res: Response) {
     };
     delete req.session!.oauthState;
     delete req.session!.authMode;
-    res.redirect("/");
+    const returnTo = req.session!.returnTo || "/";
+    delete req.session!.returnTo;
+    res.redirect(returnTo);
   } catch (error) {
     console.error("Google OAuth callback failed:", error);
     res.redirect("/?authError=google");
