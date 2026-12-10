@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import {
   GoogleAuthProvider,
   RecaptchaVerifier,
+  getRedirectResult,
   signInWithPhoneNumber,
   signInWithPopup,
+  signInWithRedirect,
   type ConfirmationResult,
 } from "firebase/auth";
 import { firebaseAuth, isFirebaseConfigured } from "../lib/firebase";
@@ -21,9 +23,16 @@ export function AuthView({ onBack }: AuthViewProps) {
   const [notice, setNotice] = useState("");
   const recaptcha = useRef<RecaptchaVerifier | null>(null);
 
-  useEffect(() => () => {
-    recaptcha.current?.clear();
-    recaptcha.current = null;
+  useEffect(() => {
+    if (firebaseAuth) {
+      void getRedirectResult(firebaseAuth).catch((err) => {
+        setError(err instanceof Error ? err.message : "Google sign-in could not be completed.");
+      });
+    }
+    return () => {
+      recaptcha.current?.clear();
+      recaptcha.current = null;
+    };
   }, []);
 
   const continueWithGoogle = async () => {
@@ -31,7 +40,12 @@ export function AuthView({ onBack }: AuthViewProps) {
     setBusy(true);
     setError("");
     try {
-      await signInWithPopup(firebaseAuth, new GoogleAuthProvider());
+      const provider = new GoogleAuthProvider();
+      if (window.matchMedia("(max-width: 767px)").matches) {
+        await signInWithRedirect(firebaseAuth, provider);
+      } else {
+        await signInWithPopup(firebaseAuth, provider);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Google sign-in failed. Please try again.");
     } finally {
@@ -155,7 +169,13 @@ export function AuthView({ onBack }: AuthViewProps) {
                 <button type="submit" disabled={busy} className="h-12 w-full rounded-2xl bg-[#0e1116] font-bold text-white transition hover:bg-[#26313a] disabled:opacity-60">
                   {busy ? "Verifying…" : "Verify passcode"}
                 </button>
-                <button type="button" disabled={busy} onClick={() => { setConfirmation(null); setPasscode(""); setNotice(""); }} className="w-full py-2 text-sm font-semibold text-[#4f7d88]">
+                <button type="button" disabled={busy} onClick={() => {
+                  recaptcha.current?.clear();
+                  recaptcha.current = null;
+                  setConfirmation(null);
+                  setPasscode("");
+                  setNotice("");
+                }} className="w-full py-2 text-sm font-semibold text-[#4f7d88]">
                   Change phone number
                 </button>
               </form>
