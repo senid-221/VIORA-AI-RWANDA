@@ -120,6 +120,11 @@ export default function App() {
       setAuthLoading(false);
       if (user) {
         setShowAuth(false);
+        setProfile((current) => ({
+          ...current,
+          name: user.displayName || user.phoneNumber || current.name,
+          avatarUrl: user.photoURL || current.avatarUrl,
+        }));
         setRoute((current) => current === "onboarding" ? "home" : current);
       } else {
         setRoute("onboarding");
@@ -622,6 +627,12 @@ export default function App() {
             </div>
           )}
         </header>
+
+        {mode === "demo" && (
+          <div role="status" className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] leading-relaxed text-amber-900 sm:text-xs">
+            Preview mode: the displayed wellness readings are sample data, not verified patient records. Configure Firebase Admin on the server to enable your private account data.
+          </div>
+        )}
 
         <div
           className="viora-frost mt-2.5 flex shrink-0 items-center justify-between rounded-full px-2 py-1 md:hidden"
