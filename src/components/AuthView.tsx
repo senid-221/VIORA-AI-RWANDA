@@ -9,7 +9,7 @@ export function AuthView({ onBack }: AuthViewProps) {
 
   const continueWithGoogle = () => {
     setBusy(true);
-    window.location.assign(`/api/auth/google?mode=${mode}`);
+    window.location.assign(`/api/auth/google?mode=${mode}&returnTo=${encodeURIComponent(window.location.pathname)}`);
   };
 
   return (
