@@ -11,7 +11,13 @@ function getFirebaseAdminAuth() {
       client_email: string;
       private_key: string;
     };
-    initializeApp({ credential: cert(serviceAccount) });
+    initializeApp({
+      credential: cert({
+        projectId: serviceAccount.project_id,
+        clientEmail: serviceAccount.client_email,
+        privateKey: serviceAccount.private_key,
+      }),
+    });
   }
   return getAuth();
 }
