@@ -122,7 +122,7 @@ export default function App() {
         setShowAuth(false);
         setProfile((current) => ({
           ...current,
-          name: user.displayName || user.phoneNumber || current.name,
+          name: user.displayName || user.phoneNumber || "Viora Member",
           avatarUrl: user.photoURL || current.avatarUrl,
         }));
         setRoute((current) => current === "onboarding" ? "home" : current);
