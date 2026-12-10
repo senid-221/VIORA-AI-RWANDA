@@ -53,15 +53,15 @@ export function adjustWaterGlasses(delta: number): Metrics["water"] {
 
 export const cannedReplies: Record<string, string> = {
   "Why I am tired?":
-    "Your sleep averaged 7h 42m this week — slightly below your 8h goal. Combined with a lower step count yesterday, that could explain the fatigue. Try a consistent bedtime tonight.",
+    "Fatigue can have many causes, and these sample app readings cannot identify the cause. Consider rest and hydration, and contact a licensed clinician if it is new, persistent, or worsening. Seek emergency help for severe symptoms.",
   "Explain my report":
-    "Your health score is 86/100, up 4% from last week. Heart rate (72 bpm) and hydration (5/8 glasses) are in range. The main opportunity is sleep consistency.",
+    "This account currently displays sample readings, not verified medical results. Viora's wellness score is not a clinical assessment. Please review actual test results with a qualified healthcare professional.",
   "Check a symptom":
-    "Of course. Tell me what you're feeling — for example headache, sore throat, or fatigue — and when it started.",
+    "I can share general health information, but I cannot diagnose. Tell me the symptom, when it started, and whether it is getting worse. For severe or life-threatening symptoms, seek emergency medical help now.",
 };
 
 export const fallbackReply =
-  "Got it. Based on your recent metrics everything looks stable. Would you like me to look deeper into your sleep, activity, or heart rate?";
+  "I can share general health information, but I cannot diagnose or verify the sample readings in this preview. If a symptom is new, persistent, or worsening, contact a licensed clinician. Seek emergency help for severe symptoms.";
 
 export function validateChatMessage(
   raw: unknown,
@@ -77,16 +77,16 @@ export function resolveChatReply(message: string): string {
   if (cannedReplies[message]) return cannedReplies[message];
   const lower = message.toLowerCase();
   if (lower.includes("sleep") || lower.includes("tired")) {
-    return `You logged ${todayMetricsBase.sleep.hours}h ${todayMetricsBase.sleep.minutes}m of sleep against your 8h target. Winding down 30 minutes earlier tonight should help restore your recovery score.`;
+    return `The preview shows ${todayMetricsBase.sleep.hours}h ${todayMetricsBase.sleep.minutes}m of sleep, but this may be sample data and cannot explain fatigue on its own. If tiredness persists or worsens, speak with a licensed clinician.`;
   }
   if (lower.includes("water") || lower.includes("hydrat")) {
-    return `You're currently at ${legacyWaterGlasses}/8 glasses of water today. Having one more glass this afternoon keeps hydration optimal.`;
+    return `The preview logs ${legacyWaterGlasses}/8 glasses today. Hydration needs vary with activity, climate, and health; this generic target is not a medical recommendation.`;
   }
   if (lower.includes("heart") || lower.includes("bpm") || lower.includes("pulse")) {
-    return `Your current heart rate is ${todayMetricsBase.heartRate.value} bpm (resting ${todayMetricsBase.heartRate.resting} bpm), which is steady and well within your normal baseline.`;
+    return `The sample dashboard shows ${todayMetricsBase.heartRate.value} bpm (resting sample ${todayMetricsBase.heartRate.resting} bpm). A single reading cannot establish whether your heart is healthy; seek medical advice if you have symptoms or concerns.`;
   }
   if (lower.includes("doctor") || lower.includes("match") || lower.includes("care")) {
-    return "Based on your recent sleep and cardiovascular profile, I can connect you with Dr. Elena Vance (Internal Medicine) or Dr. Marcus Chen (Sleep Specialist). Would you like to prepare a health summary to send?";
+    return "The provider catalogue in this preview contains sample profiles only. No real Rwanda clinicians or clinic schedules are connected yet. Please contact a verified clinic directly for care.";
   }
   return fallbackReply;
 }
