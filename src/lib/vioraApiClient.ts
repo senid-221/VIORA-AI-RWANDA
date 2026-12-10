@@ -32,7 +32,6 @@ async function request<T>(
         headers,
         body: body !== undefined ? JSON.stringify(body) : undefined,
         signal: ctrl.signal,
-      credentials: "include",
         credentials: "include",
       });
       if (!res.ok) {
@@ -170,6 +169,7 @@ export async function streamVioraChat(
       },
       body: JSON.stringify({ message, conversationId }),
       signal: ctrl.signal,
+      credentials: "include",
     });
     if (!res.ok || !res.body) {
       let errMsg = `Chat API ${res.status}`;
