@@ -59,12 +59,16 @@ async function request<T>(
 
 export async function detectApiMode(): Promise<{ mode: "live" | "demo"; geminiConfigured: boolean }> {
   try {
-    const res = await request<{ status: string; geminiConfigured?: boolean }>("/health", {
+    const res = await request<{
+      status: string;
+      geminiConfigured?: boolean;
+      authConfigured?: boolean;
+    }>("/health", {
       timeoutMs: 2500,
       retries: 0,
     });
     return {
-      mode: res.status === "ok" ? "live" : "demo",
+      mode: res.status === "ok" && res.authConfigured ? "live" : "demo",
       geminiConfigured: Boolean(res.geminiConfigured),
     };
   } catch {
