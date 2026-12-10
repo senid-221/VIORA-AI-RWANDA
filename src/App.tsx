@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
+import { LogOut } from "lucide-react";
+import { onAuthStateChanged, signOut, type User } from "firebase/auth";
+import { firebaseAuth } from "./lib/firebase";
+import { AuthView } from "./components/AuthView";
 import { ActivityView } from "./components/ActivityView";
 import { CareView } from "./components/CareView";
 import { DashboardHome } from "./components/DashboardHome";
@@ -69,6 +73,9 @@ function getInitialRoute(): AppRouteTab {
 
 export default function App() {
   const [route, setRoute] = useState<AppRouteTab>(getInitialRoute);
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [showAuth, setShowAuth] = useState(false);
   const [mode, setMode] = useState<ConnectionMode>("checking");
   const [loading, setLoading] = useState(true);
 
@@ -104,6 +111,29 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!firebaseAuth) {
+      setAuthLoading(false);
+      return;
+    }
+    return onAuthStateChanged(firebaseAuth, (user) => {
+      setAuthUser(user);
+      setAuthLoading(false);
+      if (user) {
+        setShowAuth(false);
+        setRoute((current) => current === "onboarding" ? "home" : current);
+      } else {
+        setRoute("onboarding");
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    if (authLoading || authUser || route === "onboarding") return;
+    setRoute("onboarding");
+    if (typeof window !== "undefined") window.history.replaceState({ route: "onboarding" }, "", "/onboarding");
+  }, [authLoading, authUser, route]);
+
+  useEffect(() => {
     if (typeof window === "undefined") return;
     const initial = parseAppRoute(window.location.pathname, window.location.search);
     const targetPath = routePathForTab(initial);
@@ -120,6 +150,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!authUser) {
+      setLoading(false);
+      return;
+    }
     let active = true;
     async function hydrate() {
       const { mode: detected } = await detectApiMode();
@@ -163,7 +197,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [authUser]);
 
   const handleRangeChange = useCallback(
     async (next: MetricRange) => {
@@ -401,8 +435,17 @@ export default function App() {
     [handleSendMessage, navigate, route],
   );
 
+  if (authLoading) {
+    return <div className="viora-bg-onboarding flex h-dvh items-center justify-center text-sm font-semibold text-[#4f5861]">Loading secure sign-in…</div>;
+  }
+
+  if (!authUser) {
+    if (showAuth) return <AuthView onBack={() => setShowAuth(false)} />;
+    return <OnboardingView onGetStarted={() => setShowAuth(true)} />;
+  }
+
   if (route === "onboarding") {
-    return <OnboardingView onGetStarted={() => navigate("home")} />;
+    return <OnboardingView onGetStarted={() => setShowAuth(true)} />;
   }
 
   const activeTab: NavTab = route;
@@ -514,6 +557,16 @@ export default function App() {
               className="viora-frost grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full text-[#14171c] transition-transform hover:scale-105 sm:h-[36px] sm:w-[36px]"
             >
               <SearchIcon className="h-3.5 w-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => { void signOut(firebaseAuth!); }}
+              aria-label="Sign out"
+              title="Sign out"
+              className="viora-frost grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full text-[#14171c] transition-transform hover:scale-105 sm:h-[36px] sm:w-[36px]"
+            >
+              <LogOut className="h-3.5 w-3.5" />
             </button>
 
             <button
