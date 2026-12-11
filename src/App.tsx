@@ -646,8 +646,8 @@ export default function App() {
         {mode !== "checking" && (
           <div role="status" className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] leading-relaxed text-amber-900 sm:text-xs">
             {mode === "demo"
-              ? "Preview mode: the displayed wellness readings are sample data, not verified patient records. Configure Google OAuth and Neon on the server to enable your private account data."
-              : "Starter wellness readings and example activity records are sample content, not verified medical records. Add your own readings before relying on this dashboard."}
+              ? "Ureba amakuru y’icyitegererezo. Injira muri konti yawe kugira ngo ubone amakuru ajyanye na yo."
+              : "Bimwe mu bipimo bigaragara ni iby’icyitegererezo. Ongeramo ibipimo byawe kandi ubyemeze mbere yo kubyifashisha mu gufata ibyemezo ku buzima."}
           </div>
         )}
 
