@@ -25,11 +25,14 @@ async function request<T>(
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
+      const headers: Record<string, string> = {};
+      if (body !== undefined) headers["Content-Type"] = "application/json";
       const res = await fetch(API_BASE + path, {
         method,
-        headers: body ? { "Content-Type": "application/json" } : undefined,
-        body: body ? JSON.stringify(body) : undefined,
+        headers,
+        body: body !== undefined ? JSON.stringify(body) : undefined,
         signal: ctrl.signal,
+        credentials: "include",
       });
       if (!res.ok) {
         let message = `API ${res.status}`;
@@ -54,12 +57,16 @@ async function request<T>(
 
 export async function detectApiMode(): Promise<{ mode: "live" | "demo"; geminiConfigured: boolean }> {
   try {
-    const res = await request<{ status: string; geminiConfigured?: boolean }>("/health", {
+    const res = await request<{
+      status: string;
+      geminiConfigured?: boolean;
+      authConfigured?: boolean;
+    }>("/health", {
       timeoutMs: 2500,
       retries: 0,
     });
     return {
-      mode: res.status === "ok" ? "live" : "demo",
+      mode: res.status === "ok" && res.authConfigured ? "live" : "demo",
       geminiConfigured: Boolean(res.geminiConfigured),
     };
   } catch {
@@ -156,9 +163,13 @@ export async function streamVioraChat(
   try {
     const res = await fetch(`${API_BASE}/chat/messages`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "text/event-stream",
+      },
       body: JSON.stringify({ message, conversationId }),
       signal: ctrl.signal,
+      credentials: "include",
     });
     if (!res.ok || !res.body) {
       let errMsg = `Chat API ${res.status}`;

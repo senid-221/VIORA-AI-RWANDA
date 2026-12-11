@@ -124,7 +124,7 @@ export function VioraChatPanel({
         <h2 className="flex items-center gap-1.5 text-sm font-bold tracking-tight text-[#14171c]">
           <span>Viora AI</span>
           <span
-            title={mode === "live" ? "Connected to Gemini API" : "Demo mode — API offline"}
+            title={mode === "live" ? "Viora AI is ready" : "Viora AI is temporarily unavailable"}
             className={`inline-block h-1.5 w-1.5 rounded-full ${
               mode === "live"
                 ? "bg-[#2fae5b] shadow-[0_0_5px_rgba(47,174,91,0.6)]"

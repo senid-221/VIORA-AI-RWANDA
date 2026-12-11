@@ -31,7 +31,7 @@ export function OnboardingView({ onGetStarted }: OnboardingViewProps) {
                 Smart Care
               </li>
               <li className="viora-frost whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-semibold text-[#14171c] sm:px-3.5 sm:py-1.5 sm:text-xs">
-                Find Doctors
+                Care Guidance
               </li>
               <li className="viora-frost whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-semibold text-[#14171c] sm:px-3.5 sm:py-1.5 sm:text-xs">
                 AI Health
@@ -39,11 +39,11 @@ export function OnboardingView({ onGetStarted }: OnboardingViewProps) {
             </ul>
 
             <h1 className="mt-3.5 text-2xl font-extrabold leading-[1.12] tracking-tight text-[#14171c] sm:mt-6 sm:text-4xl [text-wrap:balance]">
-              Let AI Match You with the Right Doctor
+              Your Health, Supported by AI
             </h1>
 
             <p className="mt-2 max-w-md text-xs leading-relaxed text-[#68727c] sm:mt-3.5 sm:text-sm">
-              Message securely, send detailed reports, and follow up on your care whenever you need assistance.
+              Get health information, track everyday wellness, and explore care options. Viora AI does not replace a qualified healthcare professional.
             </p>
           </div>
 

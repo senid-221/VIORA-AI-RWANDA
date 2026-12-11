@@ -69,15 +69,15 @@ export const DEMO_METRICS: Record<MetricRange, Metrics> = {
 
 export const DEMO_REPLIES: Record<string, string> = {
   "Why I am tired?":
-    "Your sleep averaged 7h 42m this week — slightly below your 8h goal. Combined with a lower step count yesterday, that could explain the fatigue. Try a consistent bedtime tonight.",
+    "Fatigue can have many causes, and these sample app readings cannot identify the cause. Consider rest and hydration, and contact a licensed clinician if it is new, persistent, or worsening. Seek emergency help for severe symptoms.",
   "Explain my report":
-    "Your health score is 86/100, up 4% from last week. Heart rate (72 bpm) and hydration (5/8 glasses) are in range. The main opportunity is sleep consistency.",
+    "This account currently displays sample readings, not verified medical results. Viora's wellness score is not a clinical assessment. Please review actual test results with a qualified healthcare professional.",
   "Check a symptom":
-    "Of course. Tell me what you're feeling — for example headache, sore throat, or fatigue — and when it started.",
+    "I can share general health information, but I cannot diagnose. Tell me the symptom, when it started, and whether it is getting worse. For severe or life-threatening symptoms, seek emergency medical help now.",
 };
 
 export const DEMO_FALLBACK_REPLY =
-  "Got it. Based on your recent metrics everything looks stable. Would you like me to look deeper into your sleep, activity, or heart rate?";
+  "I can share general health information, but I cannot diagnose or verify the sample readings in this preview. If a symptom is new, persistent, or worsening, contact a licensed clinician. Seek emergency help for severe symptoms.";
 
 export const ACTIVITY_ENTRIES: ActivityEntry[] = [
   {

@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
+import { Building2, LogOut } from "lucide-react";
+import { InstitutionDashboard } from "./components/InstitutionDashboard";
+import { AuthView } from "./components/AuthView";
 import { ActivityView } from "./components/ActivityView";
 import { CareView } from "./components/CareView";
 import { DashboardHome } from "./components/DashboardHome";
@@ -62,6 +65,8 @@ import {
 
 const DEFAULT_CONVERSATION_ID = "conv-default";
 
+interface VioraAuthUser { id: string; googleId: string; email: string; name: string; avatarUrl: string | null; }
+
 function getInitialRoute(): AppRouteTab {
   if (typeof window === "undefined") return "onboarding";
   return parseAppRoute(window.location.pathname, window.location.search);
@@ -69,6 +74,9 @@ function getInitialRoute(): AppRouteTab {
 
 export default function App() {
   const [route, setRoute] = useState<AppRouteTab>(getInitialRoute);
+  const [authUser, setAuthUser] = useState<VioraAuthUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [showAuth, setShowAuth] = useState(false);
   const [mode, setMode] = useState<ConnectionMode>("checking");
   const [loading, setLoading] = useState(true);
 
@@ -104,10 +112,38 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    let active = true;
+    fetch("/api/auth/me", { credentials: "include" })
+      .then((response) => response.ok ? response.json() : Promise.reject(new Error("Unable to load account")))
+      .then((data: { user: VioraAuthUser | null }) => {
+        if (!active) return;
+        setAuthUser(data.user);
+        if (data.user) {
+          setShowAuth(false);
+          setProfile((current) => ({
+            ...current,
+            name: data.user!.name || "Viora Member",
+            avatarUrl: data.user!.avatarUrl || current.avatarUrl,
+          }));
+          setRoute((current) => current === "onboarding" ? "home" : current);
+        } else setRoute("onboarding");
+      })
+      .catch(() => { if (active) setAuthUser(null); })
+      .finally(() => { if (active) setAuthLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (authLoading || authUser || route === "onboarding") return;
+    setRoute("onboarding");
+    if (typeof window !== "undefined") window.history.replaceState({ route: "onboarding" }, "", "/onboarding");
+  }, [authLoading, authUser, route]);
+
+  useEffect(() => {
     if (typeof window === "undefined") return;
     const initial = parseAppRoute(window.location.pathname, window.location.search);
     const targetPath = routePathForTab(initial);
-    if (window.location.pathname !== targetPath && !window.location.search) {
+    if (!window.location.pathname.startsWith("/institution") && window.location.pathname !== targetPath && !window.location.search) {
       window.history.replaceState({ route: initial }, "", targetPath);
     }
     document.title = `Viora AI — ${ROUTE_META[initial].title}`;
@@ -120,6 +156,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!authUser) {
+      setLoading(false);
+      return;
+    }
     let active = true;
     async function hydrate() {
       const { mode: detected } = await detectApiMode();
@@ -163,7 +203,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [authUser]);
 
   const handleRangeChange = useCallback(
     async (next: MetricRange) => {
@@ -401,8 +441,17 @@ export default function App() {
     [handleSendMessage, navigate, route],
   );
 
+  if (authLoading) {
+    return <div className="viora-bg-onboarding flex h-dvh items-center justify-center text-sm font-semibold text-[#4f5861]">Loading secure sign-in…</div>;
+  }
+
+  if (!authUser) {
+    if (showAuth) return <AuthView onBack={() => setShowAuth(false)} />;
+    return <OnboardingView onGetStarted={() => setShowAuth(true)} />;
+  }
+
   if (route === "onboarding") {
-    return <OnboardingView onGetStarted={() => navigate("home")} />;
+    return <OnboardingView onGetStarted={() => setShowAuth(true)} />;
   }
 
   const activeTab: NavTab = route;
@@ -422,6 +471,10 @@ export default function App() {
       detail: `You have logged ${metrics.water.glasses} of ${metrics.water.goal} glasses today.`,
     },
   ];
+
+  if (typeof window !== "undefined" && window.location.pathname.startsWith("/institution") && authUser) {
+    return <InstitutionDashboard />;
+  }
 
   return (
     <div className="viora-bg-dashboard flex h-dvh flex-col overflow-hidden text-[#14171c]">
@@ -518,6 +571,26 @@ export default function App() {
 
             <button
               type="button"
+              onClick={() => window.location.assign("/institution")}
+              aria-label="Institution dashboard"
+              title="Institution dashboard"
+              className="viora-frost grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full text-[#087f83] transition-transform hover:scale-105 sm:h-[36px] sm:w-[36px]"
+            >
+              <Building2 className="h-3.5 w-3.5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => { void fetch("/api/auth/logout", { method: "POST", credentials: "include" }).then(() => { setAuthUser(null); setShowAuth(false); setRoute("onboarding"); }); }}
+              aria-label="Sign out"
+              title="Sign out"
+              className="viora-frost grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full text-[#14171c] transition-transform hover:scale-105 sm:h-[36px] sm:w-[36px]"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+            </button>
+
+            <button
+              type="button"
               onClick={() => setNotifOpen((o) => !o)}
               aria-label="Notifications"
               aria-expanded={notifOpen}
@@ -569,6 +642,14 @@ export default function App() {
             </div>
           )}
         </header>
+
+        {mode !== "checking" && (
+          <div role="status" className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] leading-relaxed text-amber-900 sm:text-xs">
+            {mode === "demo"
+              ? "Ureba amakuru y’icyitegererezo. Injira muri konti yawe kugira ngo ubone amakuru ajyanye na yo."
+              : "Bimwe mu bipimo bigaragara ni iby’icyitegererezo. Ongeramo ibipimo byawe kandi ubyemeze mbere yo kubyifashisha mu gufata ibyemezo ku buzima."}
+          </div>
+        )}
 
         <div
           className="viora-frost mt-2.5 flex shrink-0 items-center justify-between rounded-full px-2 py-1 md:hidden"

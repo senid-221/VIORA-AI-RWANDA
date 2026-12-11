@@ -53,15 +53,15 @@ export function adjustWaterGlasses(delta: number): Metrics["water"] {
 
 export const cannedReplies: Record<string, string> = {
   "Why I am tired?":
-    "Your sleep averaged 7h 42m this week — slightly below your 8h goal. Combined with a lower step count yesterday, that could explain the fatigue. Try a consistent bedtime tonight.",
+    "Fatigue can have many causes, and these sample app readings cannot identify the cause. Consider rest and hydration, and contact a licensed clinician if it is new, persistent, or worsening. Seek emergency help for severe symptoms.",
   "Explain my report":
-    "Your health score is 86/100, up 4% from last week. Heart rate (72 bpm) and hydration (5/8 glasses) are in range. The main opportunity is sleep consistency.",
+    "This account currently displays sample readings, not verified medical results. Viora's wellness score is not a clinical assessment. Please review actual test results with a qualified healthcare professional.",
   "Check a symptom":
-    "Of course. Tell me what you're feeling — for example headache, sore throat, or fatigue — and when it started.",
+    "I can share general health information, but I cannot diagnose. Tell me the symptom, when it started, and whether it is getting worse. For severe or life-threatening symptoms, seek emergency medical help now.",
 };
 
 export const fallbackReply =
-  "Got it. Based on your recent metrics everything looks stable. Would you like me to look deeper into your sleep, activity, or heart rate?";
+  "I can share general health information, but I cannot diagnose or verify the sample readings in this preview. If a symptom is new, persistent, or worsening, contact a licensed clinician. Seek emergency help for severe symptoms.";
 
 export function validateChatMessage(
   raw: unknown,
@@ -77,16 +77,16 @@ export function resolveChatReply(message: string): string {
   if (cannedReplies[message]) return cannedReplies[message];
   const lower = message.toLowerCase();
   if (lower.includes("sleep") || lower.includes("tired")) {
-    return `You logged ${todayMetricsBase.sleep.hours}h ${todayMetricsBase.sleep.minutes}m of sleep against your 8h target. Winding down 30 minutes earlier tonight should help restore your recovery score.`;
+    return `The preview shows ${todayMetricsBase.sleep.hours}h ${todayMetricsBase.sleep.minutes}m of sleep, but this may be sample data and cannot explain fatigue on its own. If tiredness persists or worsens, speak with a licensed clinician.`;
   }
   if (lower.includes("water") || lower.includes("hydrat")) {
-    return `You're currently at ${legacyWaterGlasses}/8 glasses of water today. Having one more glass this afternoon keeps hydration optimal.`;
+    return `The preview logs ${legacyWaterGlasses}/8 glasses today. Hydration needs vary with activity, climate, and health; this generic target is not a medical recommendation.`;
   }
   if (lower.includes("heart") || lower.includes("bpm") || lower.includes("pulse")) {
-    return `Your current heart rate is ${todayMetricsBase.heartRate.value} bpm (resting ${todayMetricsBase.heartRate.resting} bpm), which is steady and well within your normal baseline.`;
+    return `The sample dashboard shows ${todayMetricsBase.heartRate.value} bpm (resting sample ${todayMetricsBase.heartRate.resting} bpm). A single reading cannot establish whether your heart is healthy; seek medical advice if you have symptoms or concerns.`;
   }
   if (lower.includes("doctor") || lower.includes("match") || lower.includes("care")) {
-    return "Based on your recent sleep and cardiovascular profile, I can connect you with Dr. Elena Vance (Internal Medicine) or Dr. Marcus Chen (Sleep Specialist). Would you like to prepare a health summary to send?";
+    return "The provider catalogue in this preview contains sample profiles only. No real Rwanda clinicians or clinic schedules are connected yet. Please contact a verified clinic directly for care.";
   }
   return fallbackReply;
 }
@@ -113,19 +113,24 @@ function buildSystemInstruction(store: VioraStore): string {
   const bookings = store.listBookings().slice(0, 3);
 
   return [
-    `You are Viora AI, a personal health & care companion assisting ${p.name} (${p.plan} plan).`,
-    "Keep responses concise (2-4 short sentences, under 90 words), warm, practical, and easy to read in a mobile/web chat bubble without markdown headings or bullet clutter.",
-    "Always ground answers in the user's real live metrics below, and remind the user to consult a licensed clinician for urgent or persistent medical symptoms.",
-    `Live metrics (${p.dateLabel}):`,
-    `- Health score: ${s.score}/${s.outOf} (${s.note})`,
-    `- Steps today: ${today.steps.value.toLocaleString("en-US")} / ${today.steps.goal.toLocaleString("en-US")}`,
-    `- Heart rate: ${today.heartRate.value} ${today.heartRate.unit} (resting ${today.heartRate.resting} bpm)`,
-    `- Sleep last night: ${today.sleep.hours}h ${today.sleep.minutes}m (goal ${today.sleep.goalHours}h)`,
-    `- Water intake: ${today.water.glasses}/${today.water.goal} glasses`,
-    `- Recent logs: ${recent.map((a) => `${a.title}: ${a.reading}`).join("; ")}`,
+    `You are Viora AI, a health-information and care-navigation assistant for people in Rwanda. The account display name is ${p.name}; do not assume it is a verified legal identity.`,
+    "Reply in the language the user uses: Kinyarwanda, English, or French. If the language is unclear, ask which they prefer. Keep answers warm, clear, practical, and concise.",
+    "You are not a doctor and must not diagnose, prescribe, recommend starting/stopping prescription medicines, or claim that a symptom is harmless. Explain uncertainty and encourage assessment by a licensed clinician for new, worsening, persistent, or concerning symptoms.",
+    "URGENT SAFETY: If the user describes possible life-threatening symptoms (such as severe difficulty breathing, chest pain, stroke signs, severe bleeding, loss of consciousness, a seizure, severe allergic reaction, or immediate risk of self-harm), tell them to seek emergency medical help now or go to the nearest emergency department. Do not delay urgent care with follow-up questions or chatbot advice.",
+    "For medication questions, provide only general information and direct the user to a licensed clinician or pharmacist for personal advice. Never invent a dose, interaction check, diagnosis, clinical guideline, hospital, doctor, emergency number, price, or appointment availability.",
+    "The app's built-in sample specialists and appointment slots are demonstration content, not verified Rwanda providers or real availability. Never tell users they have booked a real clinician or that a listed clinician is practicing in Rwanda. Explain that provider booking must be confirmed by the clinic until verified provider integrations are connected.",
+    "The metrics below are app-recorded values and may be demonstration/sample data. Do not describe them as medically verified, diagnose from them, or imply that the app's health score is a clinical assessment. If asked, explain that wearable/device readings can be inaccurate.",
+    "Protect privacy: do not ask users to share national ID numbers, passwords, payment details, or unnecessary identifying information. Ask only for the minimum health context needed to answer.",
+    `App profile date label: ${p.dateLabel}`,
+    `- App health score: ${s.score}/${s.outOf} (${s.note}) — informational only, not a clinical score.`,
+    `- Steps recorded today: ${today.steps.value.toLocaleString("en-US")} / ${today.steps.goal.toLocaleString("en-US")}`,
+    `- Heart rate recorded: ${today.heartRate.value} ${today.heartRate.unit} (resting value ${today.heartRate.resting} bpm)`,
+    `- Sleep recorded: ${today.sleep.hours}h ${today.sleep.minutes}m (app goal ${today.sleep.goalHours}h)`,
+    `- Water intake logged: ${today.water.glasses}/${today.water.goal} glasses`,
+    `- Recent app logs: ${recent.map((a) => `${a.title}: ${a.reading}`).join("; ")}`,
     bookings.length > 0
-      ? `- Recent care requests: ${bookings.map((b) => `${b.specialistName} (${b.status})`).join(", ")}`
-      : `- Available specialists: ${CARE_SPECIALISTS.map((d) => `${d.name} - ${d.specialty}`).join("; ")}`,
+      ? `- Demo booking records in this account: ${bookings.map((b) => `${b.specialistName} (${b.status})`).join(", ")}`
+      : `- Sample specialist catalogue (not verified providers): ${CARE_SPECIALISTS.map((d) => `${d.name} - ${d.specialty}`).join("; ")}`,
   ].join("\n");
 }
 

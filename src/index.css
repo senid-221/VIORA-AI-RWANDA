@@ -1,3 +1,4 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap");
 @import "tailwindcss";
 
 :root {
@@ -15,7 +16,7 @@
 
 @layer base {
   body {
-    font-family: "Schibsted Grotesk", "Segoe UI", sans-serif;
+    font-family: "DM Sans", "Manrope", "Segoe UI", sans-serif;
     background-color: var(--page-bg);
     color: var(--ink);
     -webkit-font-smoothing: antialiased;
@@ -192,4 +193,21 @@
   .viora-orb__shadow {
     animation: none !important;
   }
+}
+
+
+.viora-auth-shell {
+  background:
+    radial-gradient(ellipse at 12% 14%, rgba(46, 180, 190, 0.20), transparent 34%),
+    radial-gradient(ellipse at 90% 88%, rgba(16, 103, 128, 0.15), transparent 35%),
+    linear-gradient(145deg, #eaf4f4 0%, #f3f7f8 48%, #e8f0f2 100%);
+  font-family: "DM Sans", "Manrope", sans-serif;
+}
+.viora-auth-card { animation: viora-auth-enter 420ms cubic-bezier(.2,.8,.2,1) both; }
+@keyframes viora-auth-enter {
+  from { opacity: 0; transform: translateY(12px) scale(.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .viora-auth-card { animation: none; }
 }
