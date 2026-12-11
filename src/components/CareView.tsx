@@ -110,7 +110,7 @@ export function CareView({
   return (
     <div className="flex h-full min-h-0 flex-col justify-between gap-2.5 pb-0.5 sm:gap-3">
       <div role="status" className="shrink-0 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] leading-relaxed text-amber-900 sm:text-xs">
-        <strong>Preview only:</strong> Provider profiles and appointment slots are sample data. No real Rwanda clinics are connected, and requests here are not sent to a healthcare provider.
+        <strong>Icyitonderwa:</strong> Abaganga n’amasaha bigaragara hano ni ingero. Hamagara ivuriro kugira ngo wemeze amakuru n’igihe cyo kubonana.
       </div>
       {step === 0 && (
         <section className="viora-frost grid flex-1 min-h-0 grid-cols-1 items-center overflow-hidden rounded-[28px] lg:grid-cols-[1.15fr_0.85fr]">
@@ -132,7 +132,7 @@ export function CareView({
                 Explore Your Care Options
               </h1>
               <p className="mt-2 max-w-md text-xs leading-relaxed text-[#68727c] sm:text-sm">
-                Explore a demonstration of care discovery and appointment requests. Connect with a verified clinic directly for real medical care.
+                Reba abaganga n’amakuru ajyanye na serivisi z’ubuvuzi. Hamagara ivuriro kugira ngo wemeze serivisi n’igihe cyo kubonana.
               </p>
             </div>
 
@@ -197,10 +197,10 @@ export function CareView({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h1 className="text-lg font-extrabold tracking-tight text-[#14171c] sm:text-2xl">
-Sample Provider Profiles
+Abaganga n’inzobere
               </h1>
               <p className="text-[11px] text-[#68727c] sm:text-xs">
-                Sample profile {docIndex + 1} of {specialists.length} · App score {healthScore}/100 is informational only
+                Umwirondoro {docIndex + 1} muri {specialists.length} · Amanota y’ubuzima {healthScore}/100 ni amakuru rusange gusa
               </p>
             </div>
 
@@ -350,10 +350,10 @@ Sample Provider Profiles
                       {latestBooking.status} · {latestBooking.consultType} · {latestBooking.slotLabel}
                     </span>
                     <h2 className="text-xl font-extrabold text-[#14171c]">
-                      Demo Request Saved for {latestBooking.specialistName}
+                      Ibisobanuro by’ubusabe bwawe kuri {latestBooking.specialistName} byabitswe
                     </h2>
                     <p className="text-xs leading-relaxed text-[#4f5861] sm:text-sm">
-                      Reason: &ldquo;{latestBooking.reason}&rdquo;.{" "}
+                      Impamvu: &ldquo;{latestBooking.reason}&rdquo;.{" "}
                       {latestBooking.includeReport
                         ? "Your Viora health score & metrics report is attached."
                         : "No health report attached."}
@@ -540,7 +540,7 @@ Sample Provider Profiles
             <div className="viora-frost flex flex-1 flex-col items-center justify-center rounded-[24px] p-6 text-center">
               <p className="text-sm font-bold text-[#14171c]">No consultations scheduled yet.</p>
               <p className="mt-1 text-xs text-[#68727c]">
-                These sample profiles and time slots are for preview only; they do not represent real clinicians or availability.
+                Abaganga n’amasaha bigaragara hano ni ingero gusa. Hamagara ivuriro kugira ngo wemeze amakuru n’uko wabonana na muganga.
               </p>
               <button
                 type="button"
