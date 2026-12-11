@@ -125,9 +125,9 @@ export function DashboardHome({
               />
               <span>
                 {mode === "live"
-                  ? "Live API"
+                  ? "Connected"
                   : mode === "demo"
-                    ? "Demo data"
+                    ? "Sample readings"
                     : "Checking…"}
               </span>
             </span>
